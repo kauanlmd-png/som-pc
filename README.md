@@ -2,8 +2,8 @@
 
 Dois botões de som para usar junto com o RustDesk no Windows.
 
-- **Silenciar Notebook** (no computador que acessa): cala todos os programas, menos o RustDesk.
-- **Silenciar PC** (no computador acessado): cala as caixas de som; o som continua sendo captado para o RustDesk.
+- **Silenciar Notebook** (no computador que acessa): cala o som inteiro dele, inclusive o que vem pelo RustDesk.
+- **Silenciar PC** (no computador acessado): cala todos os programas, menos o RustDesk. O som deles também deixa de ir para o outro computador.
 
 **Baixar:** https://github.com/kauanlmd-png/som-pc/releases/latest/download/SomPC.exe
 

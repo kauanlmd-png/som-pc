@@ -1,5 +1,5 @@
 // SomPC: dois botoes de som para usar junto com o RustDesk.
-// "Silenciar Notebook" (no notebook): cala tudo menos o RustDesk.  "Silenciar PC" (no PC): cala as caixas; o som continua indo pelo RustDesk.
+// "Silenciar Notebook" (no notebook): cala as caixas dele.  "Silenciar PC" (no PC): cala todos os programas, menos o RustDesk.
 // Compilar: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:SomPC.exe SomPC.cs
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.IO;
 using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
@@ -93,7 +93,7 @@ public class Janela : Form {
     noPC = !notebook && Environment.MachineName == NomeDoPC;
     Text = noPC ? "Som - PC" : "Som - Notebook"; ClientSize = new Size(330, 172); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
     BackColor = Color.FromArgb(31, 31, 35); Font = new Font("Segoe UI", 10.5f); StartPosition = FormStartPosition.CenterScreen;
-    Botao(so, 14); Botao(caixas, 92); so.Enabled = !noPC; caixas.Enabled = noPC;
+    Botao(caixas, 14); Botao(so, 92); caixas.Enabled = !noPC; so.Enabled = noPC;
     try { if (File.Exists(arquivo)) calados.UnionWith(File.ReadAllLines(arquivo)); } catch {}
     caixas.CheckedChanged += delegate { Tentar(delegate { if (caixas.Checked) { eu = !Som.GeralMudo(); Som.MudarGeral(true); } else if (eu) { Som.MudarGeral(false); eu = false; } }); Textos(); };
     so.CheckedChanged += delegate { Passo(); Textos(); };
@@ -102,8 +102,8 @@ public class Janela : Form {
   }
   void Botao(CheckBox b, int y) { b.Appearance = Appearance.Button; b.FlatStyle = FlatStyle.Flat; b.TextAlign = ContentAlignment.MiddleCenter; b.SetBounds(14, y, 302, 66); b.ForeColor = Color.White; Controls.Add(b); }
   void Textos() {
-    so.Text = noPC ? "Silenciar Notebook\n(abra este programa no notebook)" : so.Checked ? "Notebook SILENCIADO\n(clique para voltar o som)" : "Silenciar Notebook";
-    caixas.Text = !noPC ? "Silenciar PC\n(clique na janela que está no PC)" : caixas.Checked ? "PC SILENCIADO\n(clique para voltar o som)" : "Silenciar PC";
+    caixas.Text = noPC ? "Silenciar Notebook\n(abra este programa no notebook)" : caixas.Checked ? "Notebook SILENCIADO\n(clique para voltar o som)" : "Silenciar Notebook";
+    so.Text = !noPC ? "Silenciar PC\n(clique na janela que está no PC)" : so.Checked ? "PC SILENCIADO\n(clique para voltar o som)" : "Silenciar PC";
     foreach (var b in new[] { caixas, so }) { b.BackColor = b.Checked ? Color.FromArgb(160, 45, 45) : Color.FromArgb(55, 55, 62); b.FlatAppearance.CheckedBackColor = b.BackColor; }
   }
   void Passo() { if (!so.Checked && calados.Count == 0) return; Tentar(delegate { if (Som.Programas(so.Checked, calados)) File.WriteAllLines(arquivo, calados); }); }
