@@ -1,13 +1,17 @@
 # SomPC
 
-Dois botões de som para usar junto com o RustDesk no Windows.
+Dois botões de som independentes para usar junto com o RustDesk no Windows.
 
-- **Silenciar Notebook** (no computador que acessa): cala o som inteiro dele, inclusive o que vem pelo RustDesk.
-- **Silenciar PC** (no computador acessado): cala todos os programas, menos o RustDesk. O som deles também deixa de ir para o outro computador.
+No computador que acessa (notebook):
+- **Silenciar Notebook**: cala os programas dele; o som do PC continua.
+- **Silenciar PC**: cala só o som que vem do PC pelo RustDesk.
+
+No computador acessado (PC):
+- **Silenciar PC**: cala só as caixas de som; o som continua indo para o notebook.
 
 **Baixar:** https://github.com/kauanlmd-png/som-pc/releases/latest/download/SomPC.exe
 
-O mesmo arquivo serve nos dois. Ele se reconhece pelo nome do computador (`NomeDoPC` em `SomPC.cs`): se o PC mudar de nome, troque ali e compile de novo. Fechar a janela devolve o som. `calados.txt` é criado ao lado do programa para ele lembrar o que calou.
+O mesmo arquivo serve nos dois. Ele se reconhece pelo nome do computador (`NomeDoPC` em `SomPC.cs`): se o PC mudar de nome, troque ali e compile de novo. Fechar a janela devolve o som. `calados.txt` e `calados-rustdesk.txt` são criados ao lado do programa para ele lembrar o que calou.
 
 ## Compilar
 

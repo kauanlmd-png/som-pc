@@ -1,5 +1,5 @@
 // SomPC: dois botoes de som para usar junto com o RustDesk.
-// "Silenciar Notebook" (no notebook): cala as caixas dele.  "Silenciar PC" (no PC): cala todos os programas, menos o RustDesk.
+// Notebook: um botao cala os programas dele, o outro cala o som que vem do PC (RustDesk). PC: cala so as caixas, o som segue pelo RustDesk.
 // Compilar: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:SomPC.exe SomPC.cs
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.IO;
 using System.Runtime.InteropServices; using System.Threading; using System.Windows.Forms;
@@ -35,8 +35,8 @@ public static class Som {
   public static bool GeralMudo() { bool m; ((IVolumeGeral)Ativar(typeof(IVolumeGeral))).GetMute(out m); return m; }
   public static void MudarGeral(bool m) { Marshal.ThrowExceptionForHR(((IVolumeGeral)Ativar(typeof(IVolumeGeral))).SetMute(m, IntPtr.Zero)); }
 
-  // calar=true: cala tudo menos o RustDesk e anota em 'calados'. calar=false: devolve o som so do que foi calado aqui.
-  public static bool Programas(bool calar, HashSet<string> calados) {
+  // calar=true: cala so o RustDesk (rust=true) ou todo o resto (rust=false) e anota em 'calados'. calar=false: devolve o som so do que foi calado aqui.
+  public static bool Programas(bool rust, bool calar, HashSet<string> calados) {
     bool mudou = false; ISessoes e; int n;
     Marshal.ThrowExceptionForHR(((IGerente)Ativar(typeof(IGerente))).GetEnum(out e)); e.Count(out n);
     var devolvidos = new List<string>();
@@ -46,7 +46,7 @@ public static class Som {
       var v = (IVolumeSessao)s; v.GetMute(out mudo);
       if (calar) {
         string nome = ""; try { nome = Process.GetProcessById(pid).ProcessName; } catch {}
-        if (nome.StartsWith("rustdesk", StringComparison.OrdinalIgnoreCase) || mudo) continue;
+        if (nome.StartsWith("rustdesk", StringComparison.OrdinalIgnoreCase) != rust || mudo) continue;
         if (v.SetMute(true, IntPtr.Zero) == 0 && calados.Add(id)) mudou = true;
       } else if (calados.Contains(id)) { v.SetMute(false, IntPtr.Zero); devolvidos.Add(id); }
     }
@@ -82,31 +82,34 @@ public static class Som {
 }
 
 public class Janela : Form {
-  readonly CheckBox caixas = new CheckBox(), so = new CheckBox();
-  readonly HashSet<string> calados = new HashSet<string>();
-  readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer();
-  readonly string arquivo = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "calados.txt");
   const string NomeDoPC = "DESKTOP-QF0KJAI";
+  readonly CheckBox note = new CheckBox(), pc = new CheckBox();
+  readonly HashSet<string> calados = new HashSet<string>(), caladosRust = new HashSet<string>();
+  readonly System.Windows.Forms.Timer relogio = new System.Windows.Forms.Timer();
+  readonly string pasta = AppDomain.CurrentDomain.BaseDirectory;
   readonly bool noPC;
   bool eu;
   public Janela(bool notebook) {
     noPC = !notebook && Environment.MachineName == NomeDoPC;
     Text = noPC ? "Som - PC" : "Som - Notebook"; ClientSize = new Size(330, 172); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
     BackColor = Color.FromArgb(31, 31, 35); Font = new Font("Segoe UI", 10.5f); StartPosition = FormStartPosition.CenterScreen;
-    Botao(caixas, 14); Botao(so, 92); caixas.Enabled = !noPC; so.Enabled = noPC;
-    try { if (File.Exists(arquivo)) calados.UnionWith(File.ReadAllLines(arquivo)); } catch {}
-    caixas.CheckedChanged += delegate { Tentar(delegate { if (caixas.Checked) { eu = !Som.GeralMudo(); Som.MudarGeral(true); } else if (eu) { Som.MudarGeral(false); eu = false; } }); Textos(); };
-    so.CheckedChanged += delegate { Passo(); Textos(); };
+    Botao(note, 14); Botao(pc, 92); note.Enabled = !noPC;
+    Ler("calados.txt", calados); Ler("calados-rustdesk.txt", caladosRust);
+    note.CheckedChanged += delegate { Passo(); Textos(); };
+    pc.CheckedChanged += delegate { if (noPC) Tentar(Caixas); else Passo(); Textos(); };
     relogio.Interval = 1000; relogio.Tick += delegate { Passo(); }; relogio.Start(); Textos();
-    FormClosing += delegate { relogio.Stop(); so.Checked = false; caixas.Checked = false; };
+    FormClosing += delegate { relogio.Stop(); note.Checked = false; pc.Checked = false; };
   }
   void Botao(CheckBox b, int y) { b.Appearance = Appearance.Button; b.FlatStyle = FlatStyle.Flat; b.TextAlign = ContentAlignment.MiddleCenter; b.SetBounds(14, y, 302, 66); b.ForeColor = Color.White; Controls.Add(b); }
   void Textos() {
-    caixas.Text = noPC ? "Silenciar Notebook\n(abra este programa no notebook)" : caixas.Checked ? "Notebook SILENCIADO\n(clique para voltar o som)" : "Silenciar Notebook";
-    so.Text = !noPC ? "Silenciar PC\n(clique na janela que está no PC)" : so.Checked ? "PC SILENCIADO\n(clique para voltar o som)" : "Silenciar PC";
-    foreach (var b in new[] { caixas, so }) { b.BackColor = b.Checked ? Color.FromArgb(160, 45, 45) : Color.FromArgb(55, 55, 62); b.FlatAppearance.CheckedBackColor = b.BackColor; }
+    note.Text = noPC ? "Silenciar Notebook\n(use a janela do notebook)" : note.Checked ? "Notebook SILENCIADO\n(clique para voltar o som)" : "Silenciar Notebook\n(o som do PC continua)";
+    pc.Text = pc.Checked ? "PC SILENCIADO\n(clique para voltar o som)" : noPC ? "Silenciar PC\n(só as caixas daqui)" : "Silenciar PC\n(só o som dele aqui no notebook)";
+    foreach (var b in new[] { note, pc }) { b.BackColor = b.Checked ? Color.FromArgb(160, 45, 45) : Color.FromArgb(55, 55, 62); b.FlatAppearance.CheckedBackColor = b.BackColor; }
   }
-  void Passo() { if (!so.Checked && calados.Count == 0) return; Tentar(delegate { if (Som.Programas(so.Checked, calados)) File.WriteAllLines(arquivo, calados); }); }
+  void Caixas() { if (pc.Checked) { eu = !Som.GeralMudo(); Som.MudarGeral(true); } else if (eu) { Som.MudarGeral(false); eu = false; } }
+  void Passo() { Aplicar(false, note.Checked, calados, "calados.txt"); Aplicar(true, !noPC && pc.Checked, caladosRust, "calados-rustdesk.txt"); }
+  void Aplicar(bool rust, bool calar, HashSet<string> lista, string nome) { if (calar || lista.Count > 0) Tentar(delegate { if (Som.Programas(rust, calar, lista)) File.WriteAllLines(Path.Combine(pasta, nome), lista); }); }
+  void Ler(string nome, HashSet<string> lista) { Tentar(delegate { string f = Path.Combine(pasta, nome); if (File.Exists(f)) lista.UnionWith(File.ReadAllLines(f)); }); }
   void Tentar(Action a) { try { a(); } catch {} }
   [STAThread] static void Main(string[] args) { Application.EnableVisualStyles(); Application.Run(new Janela(Array.IndexOf(args, "--notebook") >= 0)); }
 }
